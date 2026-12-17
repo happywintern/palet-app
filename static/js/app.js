@@ -78,37 +78,62 @@ $('menuToggle').onclick = () => $('sidebar').classList.toggle('open');
 // DASHBOARD
 // ════════════════════════════════════════════════════
 async function dashboard(){
-  content.innerHTML = `<div class="stat-grid" id="statGrid"><p>Memuat…</p></div>
-  <div class="card"><div class="card-header"><span class="card-title">Transaksi Terkini</span></div>
-  <div class="table-wrapper" id="recentTable"><p style="padding:16px;color:var(--muted)">Memuat…</p></div></div>`;
+  content.innerHTML = `
+  <div class="stat-grid" id="statGrid"><p>Memuat…</p></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:0" id="dashLower">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Transaksi Terkini</span></div>
+      <div class="table-wrapper" id="recentTable"><p style="padding:16px;color:var(--muted)">Memuat…</p></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Palet Di Luar per Customer</span></div>
+      <div class="table-wrapper" id="outstandingTable"><p style="padding:16px;color:var(--muted)">Memuat…</p></div>
+    </div>
+  </div>`;
 
-  const [ringkasan, transaksiList] = await Promise.all([
+  const [ringkasan, transaksiList, paletRingkasan] = await Promise.all([
     api('GET','/api/transaksi/ringkasan'),
     api('GET','/api/transaksi?status='),
+    api('GET','/api/customer/ringkasan_palet'),
   ]);
 
   $('statGrid').innerHTML = `
-    ${statCard('fa-right-left','blue', 'Total Transaksi', ringkasan.total)}
-    ${statCard('fa-clock','gray','Menunggu Kirim', ringkasan.menunggu_pengiriman)}
-    ${statCard('fa-truck','blue','Dalam Pengiriman', ringkasan.dalam_pengiriman)}
+    ${statCard('fa-right-left','blue',  'Total Transaksi',   ringkasan.total)}
+    ${statCard('fa-clock',     'gray',  'Menunggu Kirim',    ringkasan.menunggu_pengiriman)}
+    ${statCard('fa-truck',     'blue',  'Dalam Pengiriman',  ringkasan.dalam_pengiriman)}
     ${statCard('fa-rotate-left','orange','Sebagian Kembali', ringkasan.sebagian_dikembalikan)}
-    ${statCard('fa-circle-check','green','Selesai', ringkasan.selesai)}
+    ${statCard('fa-circle-check','green','Selesai',          ringkasan.selesai)}
+    ${statCard('fa-boxes-stacked','red','Palet Di Luar',     paletRingkasan.total_palet_diluar)}
   `;
 
   const rows = transaksiList.slice(0,10).map(t=>`
     <tr>
       <td><b>#${t.id}</b></td>
       <td>${t.customer_nama||'-'}</td>
-      <td>${t.alamat_nama||'-'}</td>
       <td>${t.jenis==='pengiriman'?'<span class="badge badge-blue">Pengiriman</span>':'<span class="badge badge-green">Pengembalian</span>'}</td>
       <td>${statusBadge(t.status)}</td>
       <td>${t.jumlah_kirim} / ${t.jumlah_kembali}</td>
       <td>${t.tgl_kirim||'-'}</td>
-    </tr>`).join('') || `<tr class="empty-row"><td colspan="7">Belum ada transaksi</td></tr>`;
+    </tr>`).join('') || `<tr class="empty-row"><td colspan="6">Belum ada transaksi</td></tr>`;
 
   $('recentTable').innerHTML = `<table>
-    <thead><tr><th>#</th><th>Customer</th><th>Alamat</th><th>Jenis</th><th>Status</th><th>Kirim/Kembali</th><th>Tgl Kirim</th></tr></thead>
+    <thead><tr><th>#</th><th>Customer</th><th>Jenis</th><th>Status</th><th>Kirim/Kembali</th><th>Tgl Kirim</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
+
+  const oRows = paletRingkasan.customers.slice(0,8).map(c=>`
+    <tr>
+      <td><a href="#" onclick="showOutstandingDetail(${c.customer_id},'${esc(c.customer_nama)}');return false">${c.customer_nama}</a></td>
+      <td style="text-align:center"><b>${c.total_sisa}</b></td>
+      <td>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">
+          ${c.detail.map(d=>`<span class="palet-chip kirim" style="font-size:.75rem">${d.kode} ×${d.qty_sisa}</span>`).join('')}
+        </div>
+      </td>
+    </tr>`).join('') || `<tr class="empty-row"><td colspan="3">Semua palet sudah kembali</td></tr>`;
+
+  $('outstandingTable').innerHTML = `<table>
+    <thead><tr><th>Customer</th><th style="text-align:center">Total</th><th>Palet</th></tr></thead>
+    <tbody>${oRows}</tbody></table>`;
 }
 
 function statCard(icon,color,label,val){
@@ -194,6 +219,33 @@ async function deletePalet(id){
   catch(e){ toast(e.message,'error'); }
 }
 
+async function showOutstandingDetail(custId, custNama){
+  const list = await api('GET', `/api/customer/${custId}/palet_outstanding`);
+  if(!list.length){
+    openModal(`Palet – ${custNama}`, `<p style="padding:16px;color:var(--muted)">Semua palet sudah dikembalikan.</p>`);
+    return;
+  }
+  const rows = list.map(p=>`
+    <tr>
+      <td><b>${p.kode}</b></td>
+      <td>${p.nama}</td>
+      <td>${p.ukuran}</td>
+      <td style="text-align:center">${p.qty_kirim}</td>
+      <td style="text-align:center">${p.qty_kembali}</td>
+      <td style="text-align:center"><b style="color:var(--danger)">${p.qty_sisa}</b></td>
+      <td>
+        ${p.transaksi.map(t=>`<a href="#" onclick="closeModal();viewTrx(${t.transaksi_id});return false" style="font-size:.8rem">#${t.transaksi_id}${t.tgl_kirim?' ('+t.tgl_kirim+')':''} ×${t.qty_sisa}</a>`).join('<br>')}
+      </td>
+    </tr>`).join('');
+  const total = list.reduce((s,p)=>s+p.qty_sisa, 0);
+  openModal(`Palet Di Luar – ${custNama}`, `
+    <p style="margin-bottom:12px;font-size:.88rem;color:var(--muted)">Total <b>${total}</b> palet belum dikembalikan.</p>
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Kode</th><th>Jenis</th><th>Ukuran</th><th style="text-align:center">Dikirim</th><th style="text-align:center">Kembali</th><th style="text-align:center">Sisa</th><th>Transaksi</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`);
+}
+
 // ════════════════════════════════════════════════════
 // CUSTOMER
 // ════════════════════════════════════════════════════
@@ -218,18 +270,31 @@ async function customer(){
 
 async function loadCustTable(){
   const q = $('searchCust')?.value || '';
-  const list = await api('GET',`/api/customer?q=${encodeURIComponent(q)}`);
-  const rows = list.map(c=>`
-    <tr>
+  const [list, ringkasan] = await Promise.all([
+    api('GET',`/api/customer?q=${encodeURIComponent(q)}`),
+    api('GET','/api/customer/ringkasan_palet'),
+  ]);
+  const outMap = {};
+  for(const c of ringkasan.customers) outMap[c.customer_id] = c.total_sisa;
+
+  const rows = list.map(c=>{
+    const sisa = outMap[c.id] || 0;
+    const sisaBadge = sisa > 0
+      ? `<a href="#" onclick="showOutstandingDetail(${c.id},'${esc(c.nama)}');return false" class="badge badge-red" style="cursor:pointer">${sisa} palet</a>`
+      : `<span class="badge badge-green">Lunas</span>`;
+    return `<tr>
       <td>${c.kode}</td><td>${c.nama}</td><td>${c.telepon||'-'}</td><td>${c.email||'-'}</td>
+      <td style="text-align:center">${sisaBadge}</td>
       <td><div class="action-btns">
         <button class="btn btn-ghost btn-sm" onclick="openAlamatManager(${c.id},'${esc(c.nama)}')"><i class="fa-solid fa-map-pin"></i> Alamat</button>
         <button class="btn btn-ghost btn-sm btn-icon" onclick="openCustForm(${c.id})"><i class="fa-solid fa-pen"></i></button>
         <button class="btn btn-danger btn-sm btn-icon" onclick="deleteCust(${c.id})"><i class="fa-solid fa-trash"></i></button>
       </div></td>
-    </tr>`).join('') || `<tr class="empty-row"><td colspan="5">Tidak ada data</td></tr>`;
+    </tr>`;
+  }).join('') || `<tr class="empty-row"><td colspan="6">Tidak ada data</td></tr>`;
+
   $('custTable').innerHTML = `<table>
-    <thead><tr><th>Kode</th><th>Nama</th><th>Telepon</th><th>Email</th><th>Aksi</th></tr></thead>
+    <thead><tr><th>Kode</th><th>Nama</th><th>Telepon</th><th>Email</th><th style="text-align:center">Palet Di Luar</th><th>Aksi</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }
 

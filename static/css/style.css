@@ -198,6 +198,7 @@ tbody td { padding: 10px 12px; }
 .badge-green   { background:#f0fdf4; color:#16a34a; }
 .badge-orange  { background:#fffbeb; color:#d97706; }
 .badge-gray    { background:#f1f5f9; color:#475569; }
+.badge-red     { background:#fef2f2; color:#dc2626; }
 .badge-cyan    { background:#ecfeff; color:#0891b2; }
 .badge-red     { background:#fef2f2; color:#dc2626; }
 
@@ -399,3 +400,7 @@ textarea { resize: vertical; min-height: 80px; }
 }
 .inline-status-select:hover { border-color: var(--primary); }
 .inline-status-select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* ── Dashboard two-column lower section ── */
+#dashLower { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) { #dashLower { grid-template-columns: 1fr; } }
