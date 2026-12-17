@@ -43,12 +43,11 @@ async function api(method, url, body=null){
 
 function statusBadge(s){
   const map = {
-    tersedia:              ['badge-green',  'Tersedia'],
-    tidak_tersedia:        ['badge-blue',   'Tidak Tersedia'],
-    menunggu_pengiriman:   ['badge-gray',   'Menunggu Kirim'],
-    dalam_pengiriman:      ['badge-blue',   'Dalam Pengiriman'],
-    sebagian_dikembalikan: ['badge-orange', 'Sebagian Kembali'],
-    selesai:               ['badge-green',  'Selesai'],
+    tersedia:            ['badge-green',  'Tersedia'],
+    tidak_tersedia:      ['badge-blue',   'Tidak Tersedia'],
+    menunggu_pengiriman: ['badge-gray',   'Menunggu Kirim'],
+    dalam_pengiriman:    ['badge-blue',   'Dalam Pengiriman'],
+    selesai:             ['badge-green',  'Selesai'],
   };
   const [cls, label] = map[s] || ['badge-gray', s];
   return `<span class="badge ${cls}">${label}</span>`;
@@ -101,7 +100,7 @@ async function dashboard(){
     ${statCard('fa-right-left','blue',  'Total Transaksi',   ringkasan.total)}
     ${statCard('fa-clock',     'gray',  'Menunggu Kirim',    ringkasan.menunggu_pengiriman)}
     ${statCard('fa-truck',     'blue',  'Dalam Pengiriman',  ringkasan.dalam_pengiriman)}
-    ${statCard('fa-rotate-left','orange','Sebagian Kembali', ringkasan.sebagian_dikembalikan)}
+    ${statCard('fa-rotate-left','orange','Belum Lunas',      ringkasan.sebagian_dikembalikan)}
     ${statCard('fa-circle-check','green','Selesai',          ringkasan.selesai)}
     ${statCard('fa-boxes-stacked','red','Palet Di Luar',     paletRingkasan.total_palet_diluar)}
   `;
@@ -474,7 +473,6 @@ async function transaksi(){
         <option value="">Semua Status</option>
         <option value="menunggu_pengiriman">Menunggu Kirim</option>
         <option value="dalam_pengiriman">Dalam Pengiriman</option>
-        <option value="sebagian_dikembalikan">Sebagian Kembali</option>
         <option value="selesai">Selesai</option>
       </select>
       <select id="filterJenis" class="btn btn-ghost" style="padding:8px 12px">
@@ -494,11 +492,10 @@ async function transaksi(){
   $('searchTrx').oninput = debounce(loadTrxTable, 350);
 }
 
-const STATUS_OPTIONS = ['menunggu_pengiriman','dalam_pengiriman','sebagian_dikembalikan','selesai'];
+const STATUS_OPTIONS = ['menunggu_pengiriman','dalam_pengiriman','selesai'];
 const STATUS_LABELS  = {
   menunggu_pengiriman:   'Menunggu Kirim',
   dalam_pengiriman:      'Dalam Pengiriman',
-  sebagian_dikembalikan: 'Sebagian Kembali',
   selesai:               'Selesai',
 };
 

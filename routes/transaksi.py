@@ -8,9 +8,11 @@ bp = Blueprint('transaksi', __name__, url_prefix='/api/transaksi')
 STATUS_FLOW = [
     'menunggu_pengiriman',
     'dalam_pengiriman',
-    'sebagian_dikembalikan',
     'selesai',
 ]
+
+# Valid statuses for pengiriman only
+STATUS_PENGIRIMAN = ['menunggu_pengiriman', 'dalam_pengiriman', 'selesai']
 
 
 def _parse_dt(val):
@@ -42,11 +44,17 @@ def list_transaksi():
 
 @bp.route('/ringkasan', methods=['GET'])
 def ringkasan():
+    from routes.customer import _get_outstanding
     total       = Transaksi.query.count()
     menunggu    = Transaksi.query.filter_by(status='menunggu_pengiriman').count()
     dalam_kirim = Transaksi.query.filter_by(status='dalam_pengiriman').count()
-    sebagian    = Transaksi.query.filter_by(status='sebagian_dikembalikan').count()
     selesai     = Transaksi.query.filter_by(status='selesai').count()
+
+    # "Sebagian kembali" = customers that have outstanding palet
+    from models import Customer
+    customers = Customer.query.all()
+    sebagian = sum(1 for c in customers if _get_outstanding(c.id))
+
     return jsonify({
         'total': total,
         'menunggu_pengiriman': menunggu,
@@ -231,12 +239,6 @@ def update_transaksi(tid):
                 palet.status = 'tersedia'
             total_kembali += qty
         t.jumlah_kembali = total_kembali
-
-    if t.jumlah_kembali > 0 and t.jumlah_kembali < t.jumlah_kirim:
-        if t.status not in ('selesai',):
-            t.status = 'sebagian_dikembalikan'
-    elif t.jumlah_kembali >= t.jumlah_kirim and t.jumlah_kirim > 0:
-        t.status = 'selesai'
 
     db.session.commit()
     return jsonify(t.to_dict())
